@@ -489,7 +489,7 @@ function rAnalisis() {
   const el = $('p-analisis'), a = S.an[S.cur]; if (!a || !a.n) return el.innerHTML = '<h2>Analisis Butir Soal</h2>' + empty('Belum ada jawaban siswa untuk dianalisis.');
   const c = k => a.items.filter(i => i.kat === k).length, tk = { PG: 'PG', Isian: 'Isian', Uraian: 'Uraian' };
   el.innerHTML = `<h2>Analisis Butir Soal</h2><div class="kpis"><div class="card kpi"><span class="mu">Diterima</span><b>${c('Diterima')}</b></div><div class="card kpi"><span class="mu">Direvisi</span><b>${c('Direvisi')}</b></div><div class="card kpi"><span class="mu">Ditolak</span><b>${c('Ditolak')}</b></div><div class="card kpi"><span class="mu">Reliabilitas (Alpha)</span><b>${a.rel}</b></div></div>
-  <div class="row" style="margin-bottom:8px"><select id="af" onchange="S.af=this.value;drawAn()" aria-label="Jenis soal"><option value="">Semua jenis</option><option>PG</option><option>Isian</option><option>Uraian</option></select><small class="mu">p = tingkat kesukaran (rata-rata skor ÷ skor maks), D = daya pembeda (kelompok atas − bawah 27%).</small></div>
+  <div class="row" style="margin-bottom:8px"><select id="af" onchange="S.af=this.value;drawAn()" aria-label="Jenis soal"><option value="">Semua jenis</option><option>PG</option><option>Isian</option><option>Uraian</option></select><button class="btn pri" onclick="xlsxDlg()"><span class="ms">table_view</span>Unduh Excel</button><small class="mu">p = tingkat kesukaran (rata-rata skor ÷ skor maks), D = daya pembeda (kelompok atas − bawah 27%).</small></div>
   <div class="two"><div class="tw"><table><thead><tr><th>Butir</th><th>Jenis</th><th>Kunci</th><th>Rata-rata</th><th>p</th><th>D</th><th>Status</th></tr></thead><tbody id="ab"></tbody></table></div>
   <div class="card" id="det"><h3>Detail Butir</h3><p class="mu">Ketuk satu baris soal.</p></div></div>`; $('af').value = S.af || ''; drawAn();
 }
@@ -505,7 +505,7 @@ function detail(no) {
 
 // ── Laporan ──
 function rLaporan() {
-  $('p-laporan').innerHTML = `<h2>Laporan</h2><div class="card"><div class="row"><button class="btn pri" onclick="csvRekap()"><span class="ms">download</span>Rekap Nilai (CSV/Excel)</button><button class="btn pri" onclick="csvAn()"><span class="ms">download</span>Analisis Soal (CSV/Excel)</button><button class="btn am" onclick="print()"><span class="ms">picture_as_pdf</span>Cetak / Simpan PDF</button></div></div>
+  $('p-laporan').innerHTML = `<h2>Laporan</h2><div class="card"><div class="row"><button class="btn pri" onclick="csvRekap()"><span class="ms">download</span>Rekap Nilai (CSV/Excel)</button><button class="btn pri" onclick="xlsxDlg()"><span class="ms">table_view</span>Analisis Soal (Excel .xlsx)</button><button class="btn" onclick="csvAn()"><span class="ms">download</span>Analisis Soal (CSV/Excel)</button><button class="btn am" onclick="print()"><span class="ms">picture_as_pdf</span>Cetak / Simpan PDF</button></div></div>
   <h3>Pratinjau Rekap</h3><div class="tw"><table><tr><th>Siswa</th><th>Skor</th><th>Nilai</th><th>Status</th></tr>${rows(S.cur).map(x => `<tr><td>${esc(x.s.Nama)}</td><td>${x.r ? x.r.skor : '–'}</td><td>${x.r ? x.r.n : '–'}</td><td>${x.r ? (x.ok ? 'Tuntas' : 'Remedial') : 'Belum'}</td></tr>`).join('')}</table></div>`;
 }
 function dl(n, r) { const Q = String.fromCharCode(34), NL = String.fromCharCode(10), b = new Blob([String.fromCharCode(65279) + r.map(x => x.map(c => Q + String(c).split(Q).join(Q + Q) + Q).join(',')).join(NL)], { type: 'text/csv' }), a = document.createElement('a'); a.href = URL.createObjectURL(b); a.download = n; document.body.appendChild(a); a.click(); a.remove(); }
@@ -529,3 +529,74 @@ document.addEventListener('visibilitychange', () => { if (!document.hidden && S.
   else if (S.t) { S.user = { nama: '…', peran: 'Guru' }; boot(false); }
 })();
 pingSys();
+
+// ── Ekspor Excel: Analisis Soal (matriks skor per siswa per butir + analisis + tanda tangan) ──
+const TTD_K = 'sab_ttd';
+function ttdGet() { try { return JSON.parse(localStorage.getItem(TTD_K)) || {}; } catch (e) { return {}; } }
+function xlsxDlg() {
+  const id = S.cur, u = U(id); if (!u) return toast('Pilih ujian dulu.', 1);
+  if (!rows(id).some(x => x.r)) return toast('Belum ada data nilai siswa untuk diekspor.', 1);
+  const t = ttdGet(), sis = SIS(id)[0] || {}, jenis = t.jenis || 'SAS II', th = t.th || sis.TahunAjaran || '';
+  const f = (i, l, v, ph) => `<label for="${i}">${l}</label><input id="${i}" value="${esc(v || '')}" placeholder="${ph || ''}" maxlength="80" style="width:100%">`;
+  openModal('Unduh Analisis Soal (.xlsx)', `<p class="mu" style="margin-bottom:8px">Data nilai diambil dari hasil input/scan. Isi data tanda tangan (tersimpan di perangkat ini).</p>`
+    + f('x_j', 'Judul penilaian', jenis, 'SAS I / SAS II / PTS / UH') + f('x_t', 'Tahun pelajaran', th, '2025/2026') + f('x_s', 'Nama sekolah', t.sekolah || (S.user || {}).sekolah, 'SDN …')
+    + f('x_k', 'Kota / tempat', t.kota, 'Samarinda') + f('x_d', 'Tanggal (teks)', t.tgl || new Date().toLocaleDateString('id-ID', { day: 'numeric', month: 'long', year: 'numeric' }))
+    + f('x_kn', 'Nama Kepala Sekolah', t.kepsek, 'Nama lengkap + gelar') + f('x_kp', 'NIP Kepala Sekolah', t.kepsekNip, '')
+    + f('x_wn', 'Nama Wali/Guru Kelas', t.wali || (S.user || {}).nama, 'Nama lengkap + gelar') + f('x_wp', 'NIP Wali/Guru Kelas', t.waliNip, '')
+    + `<div class="row" style="margin-top:12px"><button class="btn pri" onclick="xlsxGo()"><span class="ms">download</span>Unduh Excel</button><button class="btn" onclick="closeModal()">Batal</button></div>`);
+}
+function xlsxGo() {
+  const g = i => ($(i).value || '').trim(), m = { jenis: g('x_j'), th: g('x_t'), sekolah: g('x_s'), kota: g('x_k'), tgl: g('x_d'), kepsek: g('x_kn'), kepsekNip: g('x_kp'), wali: g('x_wn'), waliNip: g('x_wp') };
+  try { localStorage.setItem(TTD_K, JSON.stringify(m)); } catch (e) {}
+  try { buildAnalisisXlsx(S.cur, m); closeModal(); toast('File Excel diunduh.'); } catch (e) { toast('Gagal membuat Excel: ' + e.message, 1); }
+}
+function buildAnalisisXlsx(id, m) {
+  const u = U(id), ks = KA(id), a = S.an[id], st = XLSX_.Styles(), R = XLSX_.ref, CN = XLSX_.colName;
+  const rs = rows(id).slice().sort((x, y) => String(x.s.Nama).localeCompare(String(y.s.Nama), 'id'));
+  const nK = ks.length, c0 = 3, cT = c0 + nK, cells = [], merges = [], put = (r, c, v, s, f) => cells.push({ r: r, c: c, v: v, s: s, f: f });
+  const B = 'thin', base = { bd: B }, ctr = { bd: B, h: 'center' };
+  const sT = st.get({ b: 1, sz: 14, h: 'center' }), sTx = st.get({ b: 1, sz: 11 }), sH = st.get({ b: 1, bd: B, h: 'center', fill: 'D9D9D9', wrap: 1 }), sY = st.get({ b: 1, bd: B, h: 'center', fill: 'FFFF00' }),
+    sN = st.get(ctr), sNm = st.get(base), sTot = st.get({ b: 1, bd: B, h: 'center' }), sTotY = st.get({ b: 1, bd: B, h: 'center', fill: 'FFFF00' }),
+    sSum = st.get({ b: 1, bd: B, h: 'center', fill: 'EDEDED' }), sSumL = st.get({ b: 1, bd: B, fill: 'EDEDED' }), sTx0 = st.get({}), sU = st.get({ b: 1, u: 1 }), sC = st.get({ h: 'center' });
+  const sheet = { name: 'Analisis Soal', cols: { 1: 5, 2: 32 }, rows: { 8: 30 }, cells: cells, merges: merges, landscape: true, fitH: rs.length <= 40 };
+  for (let c = c0; c < cT; c++) sheet.cols[c] = 5.5; sheet.cols[cT] = 12;
+  const last = cT, span = (r, txt, s) => { put(r, 1, txt, s); for (let c = 2; c <= last; c++) put(r, c, '', s); merges.push('A' + r + ':' + CN(last) + r); };
+  span(1, 'ANALISIS SOAL ' + (m.jenis || '').toUpperCase(), sT); span(2, (m.sekolah || '').toUpperCase(), sT); span(3, 'TAHUN PELAJARAN ' + (m.th || ''), sT);
+  put(5, 1, 'Kelas', sTx); put(5, 2, ': ' + u.Kelas, sTx); put(6, 1, 'Mapel', sTx); put(6, 2, ': ' + u.Mapel + (u.Nama ? ' (' + u.Nama + ')' : ''), sTx);
+  // header
+  const hr = 8, yr = 9, d0 = 10;
+  put(hr, 1, 'NO', sH); put(hr, 2, 'NAMA SISWA', sH); put(yr, 1, '', sY); put(yr, 2, 'SKOR SOAL', sY); put(hr + 0, cT, 'TOTAL NILAI', sH); put(yr, cT, 100, sY);
+  ks.forEach((k, i) => { put(hr, c0 + i, noLabel(k.No), sH); put(yr, c0 + i, +k.Bobot, sY); });
+  const skr = '$' + CN(c0) + '$' + yr + ':$' + CN(cT - 1) + '$' + yr;
+  rs.forEach((x, i) => {
+    const r = d0 + i, ans = (S.jaw[id] || {})[x.s.ID];
+    put(r, 1, i + 1, sN); put(r, 2, x.s.Nama, sNm);
+    ks.forEach((k, j) => put(r, c0 + j, x.r ? r2(sk(k, ans[k.No])) : '', sN));
+    put(r, cT, x.r ? x.r.n : '', sTot, 'IF(COUNT(' + R(r, c0) + ':' + R(r, cT - 1) + ')=0,"",ROUND(SUM(' + R(r, c0) + ':' + R(r, cT - 1) + ')/SUM(' + skr + ')*100,1))');
+  });
+  const e = d0 + rs.length - 1, rng = j => CN(c0 + j) + d0 + ':' + CN(c0 + j) + e;
+  const sr = e + 1, ok = rs.filter(x => x.r);
+  const sum = (r, lbl, fn, cv, fmtS) => { put(r, 1, '', sSumL); put(r, 2, lbl, sSumL); ks.forEach((k, j) => { const v = cv(k, j); put(r, c0 + j, v, sSum, fn(j)); }); };
+  const colv = j => ok.map(x => sk(ks[j], ((S.jaw[id] || {})[x.s.ID] || {})[ks[j].No]));
+  const sumV = j => r2(colv(j).reduce((p, q) => p + q, 0)), avgV = j => ok.length ? r2(sumV(j) / ok.length) : '';
+  sum(sr, 'JUMLAH SKOR', j => 'SUM(' + rng(j) + ')', (k, j) => sumV(j)); put(sr, cT, '', sSumL);
+  sum(sr + 1, 'RATA-RATA SKOR', j => 'IF(COUNT(' + rng(j) + ')=0,"",ROUND(AVERAGE(' + rng(j) + '),2))', (k, j) => avgV(j));
+  put(sr + 1, cT, ok.length ? r2(ok.reduce((p, x) => p + x.r.n, 0) / ok.length) : '', sSum, 'IF(COUNT(' + CN(cT) + d0 + ':' + CN(cT) + e + ')=0,"",ROUND(AVERAGE(' + CN(cT) + d0 + ':' + CN(cT) + e + '),1))');
+  const pv = (k, j) => avgV(j) === '' ? '' : r2(avgV(j) / (+k.Bobot || 1));
+  sum(sr + 2, 'TINGKAT KESUKARAN (P)', j => 'IF(COUNT(' + rng(j) + ')=0,"",ROUND(AVERAGE(' + rng(j) + ')/' + CN(c0 + j) + yr + ',2))', pv); put(sr + 2, cT, '', sSumL);
+  const ai = {}; if (a && a.items) a.items.forEach(i => ai[i.no] = i);
+  put(sr + 3, 1, '', sSumL); put(sr + 3, 2, 'DAYA PEMBEDA (D)', sSumL); ks.forEach((k, j) => put(sr + 3, c0 + j, ai[k.No] ? ai[k.No].d : '', sSum)); put(sr + 3, cT, '', sSumL);
+  put(sr + 4, 1, '', sSumL); put(sr + 4, 2, 'KESIMPULAN BUTIR', sSumL); const sKat = st.get({ b: 1, bd: B, h: 'center', fill: 'EDEDED', sz: 10 });
+  ks.forEach((k, j) => put(sr + 4, c0 + j, ai[k.No] ? ({ Diterima: '✓', Direvisi: 'R', Ditolak: 'X' }[ai[k.No].kat] || '') : '', sKat)); put(sr + 4, cT, '', sSumL);
+  put(sr + 5, 2, 'Keterangan: ✓ = Diterima, R = Direvisi, X = Ditolak. Nilai = jumlah skor ÷ skor maksimal × 100. Sel kosong = belum ada data siswa.', st.get({ i: 1, sz: 9 }));
+  // tanda tangan
+  const t0 = sr + 7, rc = Math.max(c0 + 1, cT - 8), lc = 2;
+  put(t0, lc, 'Mengetahui,', sTx0); put(t0, rc, (m.kota ? m.kota + ', ' : '') + (m.tgl || ''), sTx0); merges.push(CN(rc) + t0 + ':' + CN(cT) + t0);
+  put(t0 + 1, lc, 'Kepala Sekolah', sTx0); put(t0 + 1, rc, 'Wali / Guru Kelas ' + u.Kelas, sTx0); merges.push(CN(rc) + (t0 + 1) + ':' + CN(cT) + (t0 + 1));
+  put(t0 + 5, lc, m.kepsek || '(……………………………)', sU); put(t0 + 5, rc, m.wali || '(……………………………)', sU); merges.push(CN(rc) + (t0 + 5) + ':' + CN(cT) + (t0 + 5));
+  put(t0 + 6, lc, 'NIP. ' + (m.kepsekNip || '-'), sTx0); put(t0 + 6, rc, 'NIP. ' + (m.waliNip || '-'), sTx0); merges.push(CN(rc) + (t0 + 6) + ':' + CN(cT) + (t0 + 6));
+  sheet.freeze = { r: d0, c: c0 };
+  const blob = XLSX_.file(sheet, st), A = document.createElement('a'), nm = ('analisis-soal-' + u.Kelas + '-' + u.Mapel + '.xlsx').replace(/[^\w.\-]+/g, '_');
+  A.href = URL.createObjectURL(blob); A.download = nm; document.body.appendChild(A); A.click(); A.remove(); setTimeout(() => URL.revokeObjectURL(A.href), 4000);
+  return blob;
+}
