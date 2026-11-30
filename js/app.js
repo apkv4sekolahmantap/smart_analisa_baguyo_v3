@@ -280,7 +280,7 @@ function camLoop() {
 function guide(det, w, h) {
   const o = $('ov'); if (!o) return; o.width = w; o.height = h; const c = o.getContext('2d'); c.clearRect(0, 0, w, h); c.lineWidth = 3;
   if (det) { c.strokeStyle = '#34B38A'; c.fillStyle = 'rgba(52,179,138,.18)'; c.beginPath(); det.pts.forEach((p, i) => i ? c.lineTo(p.x, p.y) : c.moveTo(p.x, p.y)); c.closePath(); c.fill(); c.stroke(); }
-  else { const mw = w * 0.7, mh = mw * 1.414 > h * 0.92 ? h * 0.92 : mw * 1.414, bw = mh / 1.414; c.strokeStyle = 'rgba(255,255,255,.7)'; c.setLineDash([10, 8]); c.strokeRect((w - bw) / 2, (h - mh) / 2, bw, mh); }
+  else { const mw = w * 0.7, mh = mw * 1.535 > h * 0.92 ? h * 0.92 : mw * 1.535, bw = mh / 1.535; c.strokeStyle = 'rgba(255,255,255,.7)'; c.setLineDash([10, 8]); c.strokeRect((w - bw) / 2, (h - mh) / 2, bw, mh); }
 }
 function capture() {
   if (busy) return; const v = $('vid'); if (!stream || !v.videoWidth) return toast('Kamera belum siap.', 1);
@@ -304,6 +304,7 @@ function proses(c) {
   }, 30);
 }
 function applyScan(r, sp) {
+  if (!Object.keys(r.q).length) { toast('Halaman ' + r.page + ' tidak berisi soal PG, jadi tidak ada yang dibaca. Pindai halaman 1.', 1); camSt('Halaman tanpa soal PG', 'w'); return; }
   const id = S.cur, ss = SIS(id), J = S.jaw[id] || {}; let who = '';
   if (r.noUrut !== null && r.noUrut >= 1 && r.noUrut <= ss.length) { S.sid = ss[r.noUrut - 1].ID; who = `No. Urut ${r.noUrut} → <b>${esc(ss[r.noUrut - 1].Nama)}</b>`; }
   else if (r.noUrut !== null) who = `<span class="wc">No. Urut ${r.noUrut} tidak ada di kelas ini — memakai siswa yang dipilih.</span>`;
@@ -334,15 +335,15 @@ function closeModal() { $('mdl').hidden = true; $('mB').innerHTML = ''; }
 function ljkDlg() {
   const id = S.cur, u = U(id); if (!u) return toast('Pilih ujian dulu.', 1); const sp = specOf(id), ns = SIS(id).length; let np;
   try { np = ljkPages(sp); } catch (e) { return toast(e.message, 1); }
-  openModal('Cetak LJK', `<p class="mu">LJK memuat identitas ringkas (Nama, Kelas, <b>No. Urut</b>), ${sp.pg} soal pilihan ganda, ${sp.isi.length} isian, dan ${sp.ura.length} uraian dengan bulatan <b>skor</b> yang dihitamkan guru. Ukuran: <b>${np} halaman per siswa</b>${np > 1 ? ' (butir terlalu banyak untuk 1 halaman; halaman lanjutan dibuat otomatis)' : ' — semua jenis soal muat 1 lembar'}.</p>
+  openModal('Cetak LJK', `<p class="mu">LJK memuat Nama, Kelas, <b>No. Urut</b> (2 digit), ${sp.pg} soal pilihan ganda (dibaca otomatis), ${sp.isi.length} isian singkat, dan ${sp.ura.length} uraian. <b>Skor isian &amp; uraian diinput guru</b> di menu Input &amp; Scan. Ukuran: <b>${np} halaman per siswa</b>${np > 1 ? ' (butir terlalu banyak untuk 1 halaman; halaman lanjutan dibuat otomatis)' : ' — semua jenis soal muat 1 lembar'}.</p>
   <label for="pj_m">Jenis cetak</label><select id="pj_m" style="width:100%"><option value="siswa">Per siswa — nama &amp; No. Urut tercetak (${ns} siswa × ${np} hlm = ${ns * np} lembar) — disarankan</option><option value="blank">Kosong — siswa menghitamkan No. Urut sendiri (${np} lembar)</option></select>
-  <p class="mu" style="margin-top:8px">Cetak ukuran A4, skala 100%, hitam-putih, tanpa header/footer. Boleh difotokopi. LJK versi lama tidak bisa dibaca oleh versi ini — cetak ulang.</p><div class="row" style="margin-top:12px"><button class="btn pri" onclick="printLjk()"><span class="ms">print</span>Cetak / Simpan PDF</button><button class="btn gh" onclick="closeModal()">Batal</button></div>`);
+  <p class="mu" style="margin-top:8px">Kertas <b>F4/Folio (215×330 mm)</b>, skala 100%, hitam-putih, tanpa header/footer. Bila printer tidak punya F4, cetak di A4 dengan pilihan <i>Fit to page</i> — tetap terbaca karena pemindai memakai 4 kotak sudut. Boleh difotokopi. LJK versi lama tidak bisa dibaca — cetak ulang.</p><div class="row" style="margin-top:12px"><button class="btn pri" onclick="printLjk()"><span class="ms">print</span>Cetak / Simpan PDF</button><button class="btn gh" onclick="closeModal()">Batal</button></div>`);
 }
 function printLjk() {
-  const id = S.cur, u = U(id), sp = specOf(id), per = $('pj_m').value === 'siswa', base = { judul: u.Nama, mapel: u.Mapel, kelas: u.Kelas, spec: sp, id: id }; let np, pages = [];
+  const id = S.cur, u = U(id), sp = specOf(id), per = $('pj_m').value === 'siswa'; if (per && SIS(id).length > 99) return toast('No. Urut LJK hanya 2 digit (maks. 99 siswa per kelas). Pilih cetak kosong atau pecah kelas.', 1); const base = { judul: u.Nama, mapel: u.Mapel, kelas: u.Kelas, spec: sp, id: id }; let np, pages = [];
   try { np = ljkPages(sp); (per ? SIS(id) : [null]).forEach((s, i) => { for (let p = 1; p <= np; p++) pages.push(ljkSvg(Object.assign({}, base, s ? { nama: s.Nama, no: i + 1 } : {}, { page: p }))); }); } catch (e) { return toast(e.message, 1); }
   $('ljkPrint').innerHTML = pages.map(p => `<div class="sheet">${p}</div>`).join(''); document.body.classList.add('pj'); closeModal();
-  const ps = document.createElement('style'); ps.id = 'pjStyle'; ps.textContent = '@page{size:A4;margin:0}'; document.head.appendChild(ps);   // A4 tanpa margin hanya saat cetak LJK
+  const ps = document.createElement('style'); ps.id = 'pjStyle'; ps.textContent = '@page{size:215mm 330mm;margin:0}'; document.head.appendChild(ps);   // F4/Folio tanpa margin hanya saat cetak LJK
   window.onafterprint = () => { document.body.classList.remove('pj'); $('ljkPrint').innerHTML = ''; const x = $('pjStyle'); if (x) x.remove(); window.onafterprint = null; };
   setTimeout(() => print(), 150);
 }

@@ -46,7 +46,7 @@ $('bStart').onclick = async () => {
 function guide(det, w, h) {
   const o = $('ov'); o.width = w; o.height = h; const c = o.getContext('2d'); c.lineWidth = 3;
   if (det) { c.strokeStyle = '#34B38A'; c.fillStyle = 'rgba(52,179,138,.18)'; c.beginPath(); det.pts.forEach((p, i) => i ? c.lineTo(p.x, p.y) : c.moveTo(p.x, p.y)); c.closePath(); c.fill(); c.stroke(); }
-  else { const mh = Math.min(h * 0.92, w * 0.7 * 1.414), bw = mh / 1.414; c.strokeStyle = 'rgba(255,255,255,.7)'; c.setLineDash([10, 8]); c.strokeRect((w - bw) / 2, (h - mh) / 2, bw, mh); }
+  else { const mh = Math.min(h * 0.92, w * 0.7 * 1.535), bw = mh / 1.535; c.strokeStyle = 'rgba(255,255,255,.7)'; c.setLineDash([10, 8]); c.strokeRect((w - bw) / 2, (h - mh) / 2, bw, mh); }
 }
 function tick() {
   if (!stream) return; const v = $('vid');
@@ -72,7 +72,7 @@ function show(r) {
   if (r.noUrut !== null && r.noUrut >= 1 && r.noUrut <= ss.length) { cur = ss[r.noUrut - 1].id; who = 'No. Urut ' + r.noUrut + ' → ' + ss[r.noUrut - 1].nama; } else who = 'No. Urut tidak terbaca — memakai siswa terpilih: ' + (ss.find(s => s.id === cur) || {}).nama;
   const cv = document.createElement('canvas'); cv.width = r.wg.w; cv.height = r.wg.h; const cx = cv.getContext('2d'), im = cx.createImageData(r.wg.w, r.wg.h);
   for (let i = 0, j = 0; i < r.wg.d.length; i++, j += 4) { im.data[j] = im.data[j + 1] = im.data[j + 2] = r.wg.d[i]; im.data[j + 3] = 255; } cx.putImageData(im, 0, 0);
-  const jpg = cv.toDataURL('image/jpeg', 0.55), ans = {}, skor = {}, flag = {}, hasPG = Object.keys(r.q).length > 0;
+  const jpg = cv.toDataURL('image/jpeg', 0.55), ans = {}, skor = {}, flag = {}, hasPG = Object.keys(r.q).length > 0; if (!hasPG) { st('Halaman ' + r.page + ' dari ' + r.pages + ' tidak berisi soal PG, jadi tidak perlu dipindai. Pindai halaman 1.', 'w'); cool = Date.now() + 2500; okN = 0; return; }
   Object.keys(r.q).forEach(n => { const q = r.q[n]; if (q.a) ans[n] = q.a; if (q.st !== 'ok') flag[n] = q.st; });
   Object.keys(r.s).forEach(n => { const q = r.s[n]; if (q.v !== null) skor[n] = q.v; if (q.st !== 'ok') flag[n] = q.st; });
   paintRead(cx, D.spec, r);
