@@ -1,27 +1,38 @@
-/* Smart Analisa Baguyo — Mesin OMR + template cetak LJK F4 (v3.3).
+/* Smart Analisa Baguyo — Mesin OMR + template cetak LJK F4 (v3.6).
    SATU sumber kebenaran: layout (buildLayout) dipakai untuk MENCETAK dan MEMBACA, sehingga geometri kertas
    yang dicetak selalu sama dengan yang dibaca pemindai. Kertas F4/Folio 215×330 mm.
    Isi LJK: identitas (Nama, Kelas, No. Urut 2 digit) • I. Pilihan Ganda (5 baris × 6 kolom) • II. Isian Singkat (garis, 2 kolom)
-   • III. Uraian (kotak jawaban). Yang DIBACA mesin: No. Urut + jawaban PG. Skor isian/uraian diinput guru di aplikasi. */
+   • PG Kompleks • Benar/Salah • Menjodohkan (bulatan, dibaca mesin) • Isian Singkat • Uraian. Yang DIBACA mesin: No. Urut + semua bulatan jawaban.
+   Skor isian/uraian diinput guru di aplikasi. */
 const TPL = { W: 215, H: 330, PX: 4, R: 1.75,
   mk: [{ x: 15, y: 15, s: 12 }, { x: 200, y: 15, s: 7 }, { x: 200, y: 315, s: 7 }, { x: 15, y: 315, s: 7 }], // TL lebih besar = penanda orientasi
   L: 20, Rt: 195, top: 57, bot: 306,
   idX: 135, idDx: 6, idY: [33.5, 39.5],
-  pgPitch: 29, pgOx: 7.5, pgDx: 4.6, pgDy: 6.4, pgRows: 5, pgBand: 30, pgBub: [165, 172, 179], pgBubY: 14.5 };
-const OPT = ['A', 'B', 'C', 'D', 'E'], MARK = 0.30, WEAK = 0.15, ROMAN = ['I', 'II', 'III'];
+  pgPitch: 29, pgOx: 7.5, pgDx: 4.6, pgDy: 6.4, pgRows: 5, pgBand: 30, pgBub: [158, 165, 172, 179], pgBubY: 14.5, gp: 58.3 };
+const OPT = ['A', 'B', 'C', 'D', 'E'], MARK = 0.30, WEAK = 0.15, ROMAN = ['I', 'II', 'III', 'IV', 'V', 'VI'], LXO = 'ABCDEFGHIJ';
 const noLabel = n => n > 500 ? 'J' + (n - 500) : n > 400 ? 'BS' + (n - 400) : n > 300 ? 'K' + (n - 300) : n > 200 ? 'U' + (n - 200) : n > 100 ? 'I' + (n - 100) : String(n);
 const idXY = (r, d) => [TPL.idX + d * TPL.idDx, TPL.idY[r]];
 
 /* ═════════ TATA LETAK ═════════ */
 function normSpec(s) { // hanya jumlah butir yang menentukan bentuk LJK (skor maks tidak tercetak)
   s = s || {}; const cnt = a => Array.isArray(a) ? a.length : Math.max(0, Math.round(+a || 0));
-  return { pg: Math.max(0, Math.min(60, Math.round(+s.pg || 0))), isi: Array(Math.min(20, cnt(s.isi))).fill(1), ura: Array(Math.min(10, cnt(s.ura))).fill(1) };
+  const arr = (a, mx, f) => (Array.isArray(a) ? a : []).slice(0, mx).map(f), cl = (v, lo, hi, d) => Math.max(lo, Math.min(hi, Math.round(+v) || d));
+  return { pg: Math.max(0, Math.min(60, Math.round(+s.pg || 0))), isi: Array(Math.min(20, cnt(s.isi))).fill(1), ura: Array(Math.min(10, cnt(s.ura))).fill(1),
+    pgk: arr(s.pgk, 20, v => cl(v, 3, 6, 5)), bs: arr(s.bs, 20, v => cl(v, 1, 8, 1)), jd: arr(s.jd, 10, v => [cl(v[0], 2, 8, 2), cl(v[1], 2, 10, 4)]) };
 }
 function pgXY(band, k, j) { const T = TPL, c = Math.floor(k / T.pgRows), r = k % T.pgRows; return [T.L + c * T.pgPitch + T.pgOx + j * T.pgDx, band.y + band.head + 7.5 + r * T.pgDy]; }
+/** Koordinat bulatan kelompok: PGK (gk: opsi j), Benar/Salah (gb: pernyataan p, B=0/S=1), Menjodohkan (gj: premis p, pilihan j). */
+function gXY(el, p, j) {
+  const T = TPL;
+  if (el.t === 'gk') return [T.L + el.col * T.gp + 10 + j * T.pgDx, el.y];
+  if (el.t === 'gb') return [T.L + 14 + p * 15 + 5 + j * T.pgDx, el.y];
+  return [T.L + el.col * T.gp + 10 + j * T.pgDx, el.y + 4.2 + 2.8 + p * 5.6];
+}
+const gPts = el => { const o = []; if (el.t === 'gk') for (let j = 0; j < el.m; j++) o.push(gXY(el, 0, j)); else if (el.t === 'gb') for (let p = 0; p < el.ns; p++) for (let j = 0; j < 2; j++) o.push(gXY(el, p, j)); else for (let p = 0; p < el.np; p++) for (let j = 0; j < el.m; j++) o.push(gXY(el, p, j)); return o; };
 function buildLayout(spec, hb) {
   const T = TPL, pages = [{ els: [] }]; let y = T.top;
   const cur = () => pages[pages.length - 1], room = h => y + h <= T.bot, nxt = () => { pages.push({ els: [] }); y = T.top; };
-  const kinds = []; if (spec.pg) kinds.push('PG'); if (spec.isi.length) kinds.push('Isian'); if (spec.ura.length) kinds.push('Uraian');
+  const kinds = []; if (spec.pg) kinds.push('PG'); if (spec.pgk.length) kinds.push('PGK'); if (spec.bs.length) kinds.push('BS'); if (spec.jd.length) kinds.push('Jodoh'); if (spec.isi.length) kinds.push('Isian'); if (spec.ura.length) kinds.push('Uraian');
   const roman = {}; kinds.forEach((k, i) => roman[k] = ROMAN[i]);
   if (spec.pg) {
     for (let b = 0; b * T.pgBand < spec.pg; b++) {
@@ -29,6 +40,36 @@ function buildLayout(spec, hb) {
       if (!room(h)) nxt(); cur().els.push({ t: 'pg', y: y, head: head, base: b * T.pgBand, cnt: cnt, first: b === 0, total: spec.pg, rom: roman.PG }); y += h;
     }
     y += 2.5;
+  }
+  if (spec.pgk.length) {   // PG Kompleks: 3 butir per baris, huruf opsi di bawah judul bagian
+    const n = spec.pgk.length, mx = Math.max.apply(null, spec.pgk); let head = null, placed = 0;
+    for (let r = 0; r * 3 < n; r++) {
+      if (!room((head ? 0 : 9.35) + 6.4)) { nxt(); head = null; }
+      if (!head) { head = { t: 'sh', kind: 'PGK', y: y, cont: placed > 0, rom: roman.PGK, items: [], total: n, mx: mx, cols: Math.min(3, n) }; cur().els.push(head); y += 9.35; }
+      for (let c = 0; c < 3; c++) { const i = r * 3 + c; if (i < n) { head.items.push(i + 1); cur().els.push({ t: 'gk', no: 301 + i, n: i + 1, col: c, m: spec.pgk[i], y: y + 3.2 }); } }
+      y += 6.4; placed += 3;
+    }
+    y += 2;
+  }
+  if (spec.bs.length) {   // Benar/Salah: satu butir per baris, tiap pernyataan = pasangan bulatan B / S
+    let head = null, placed = 0;
+    for (let i = 0; i < spec.bs.length; i++) {
+      if (!room((head ? 0 : 5.75) + 8.4)) { nxt(); head = null; }
+      if (!head) { head = { t: 'sh', kind: 'BS', y: y, cont: placed > 0, rom: roman.BS, items: [], total: spec.bs.length }; cur().els.push(head); y += 5.75; }
+      head.items.push(i + 1); cur().els.push({ t: 'gb', no: 401 + i, n: i + 1, ns: spec.bs[i], y: y + 5.4 }); y += 8.4; placed++;
+    }
+    y += 2;
+  }
+  if (spec.jd.length) {   // Menjodohkan: blok per butir (premis ke bawah, pilihan huruf ke samping), 3 blok per pita
+    let head = null, placed = 0; const n = spec.jd.length;
+    for (let r = 0; r * 3 < n; r++) {
+      const grp = spec.jd.slice(r * 3, r * 3 + 3), bh = 4.2 + Math.max.apply(null, grp.map(g => g[0])) * 5.6 + 1.5;
+      if (!room((head ? 0 : 5.75) + bh)) { nxt(); head = null; }
+      if (!head) { head = { t: 'sh', kind: 'Jodoh', y: y, cont: placed > 0, rom: roman.Jodoh, items: [], total: n }; cur().els.push(head); y += 5.75; }
+      grp.forEach((g, c) => { const i = r * 3 + c; head.items.push(i + 1); cur().els.push({ t: 'gj', no: 501 + i, n: i + 1, col: c, np: g[0], m: g[1], y: y }); });
+      y += bh; placed += grp.length;
+    }
+    y += 2;
   }
   if (spec.isi.length) {
     const n = spec.isi.length; let head = null, placed = 0;
@@ -53,10 +94,10 @@ function buildLayout(spec, hb) {
 const _LC = {};
 /** Layout dengan halaman paling sedikit; kotak uraian sebesar mungkin (maks 18,5 mm seperti contoh) yang masih muat. */
 function ljkLayout(spec) {
-  const s = normSpec(spec), key = JSON.stringify([s.pg, s.isi.length, s.ura.length]); if (_LC[key]) return _LC[key];
-  if (!s.pg && !s.isi.length && !s.ura.length) throw new Error('Ujian belum memiliki butir soal.');
-  let best = null; for (let tg = 1; tg <= 3 && !best; tg++) [18.5, 14, 10, 8].forEach(h => { if (best) return; const L = buildLayout(s, h); if (L.pages.length <= tg) best = L; });
-  if (!best) throw new Error('Butir terlalu banyak untuk 3 halaman LJK. Kurangi jumlah soal.');
+  const s = normSpec(spec), key = JSON.stringify([s.pg, s.isi.length, s.ura.length, s.pgk, s.bs, s.jd]); if (_LC[key]) return _LC[key];
+  if (!s.pg && !s.isi.length && !s.ura.length && !s.pgk.length && !s.bs.length && !s.jd.length) throw new Error('Ujian belum memiliki butir soal.');
+  let best = null; for (let tg = 1; tg <= 4 && !best; tg++) [18.5, 14, 10, 8].forEach(h => { if (best) return; const L = buildLayout(s, h); if (L.pages.length <= tg) best = L; });
+  if (!best) throw new Error('Butir terlalu banyak untuk 4 halaman LJK. Kurangi jumlah soal.');
   best.spec = s; return (_LC[key] = best);
 }
 const ljkPages = spec => ljkLayout(spec).pages.length;
@@ -158,6 +199,24 @@ function readSheet(wg, spec) {
     dg.push(f[ix[0]] >= MARK && f[ix[1]] < 0.5 * f[ix[0]] ? ix[0] : null); }
   res.noUrut = dg.every(v => v !== null) ? dg[0] * 10 + dg[1] : null;
   L.pages[res.page - 1].els.forEach(el => { if (el.t === 'pg') for (let k = 0; k < el.cnt; k++) res.q[el.base + k + 1] = decide(fill(OPT.map((_, j) => pgXY(el, k, j)))); });
+  const G = L.pages[res.page - 1].els.filter(e => e.t === 'gk' || e.t === 'gb' || e.t === 'gj');
+  if (G.length) {   // bulatan kelompok: acuan 'kertas' = persentil 75 seluruh bulatan kelompok di halaman (sebagian besar kosong)
+    const vals = G.map(el => gPts(el).map(p => disc(wg, C(p)[0], C(p)[1], rs))), pool = [].concat.apply([], vals).sort((a, b) => a - b), base = pool[Math.min(pool.length - 1, Math.floor(pool.length * 0.75))];
+    const worst = ss => ss.indexOf('ganda') >= 0 ? 'ganda' : ss.indexOf('ragu') >= 0 ? 'ragu' : 'ok';
+    G.forEach((el, gi) => {
+      const f = vals[gi].map(v => Math.max(0, (base - v) / range)), pts = gPts(el), mk = [], note = (i, fv) => { if (fv >= WEAK) mk.push(pts[i]); };
+      f.forEach((v, i) => note(i, v));
+      if (el.t === 'gk') {
+        const on = f.map((v, i) => v >= MARK ? i : -1).filter(i => i >= 0), mx = Math.max.apply(null, f), weak = f.some(v => v >= WEAK && v < MARK);
+        res.q[el.no] = on.length ? { a: on.map(i => LXO[i]).join(''), st: weak ? 'ragu' : 'ok', pt: mk } : { a: null, st: mx < WEAK ? 'kosong' : 'ragu', pt: mk };
+      } else {
+        const per = el.t === 'gb' ? 2 : el.m, n = el.t === 'gb' ? el.ns : el.np, st = [], ch = [];
+        for (let p = 0; p < n; p++) { const d = dec1(f.slice(p * per, p * per + per)); ch.push(d.i === null ? '_' : (el.t === 'gb' ? 'BS' : LXO).charAt(d.i)); st.push(d.st); }
+        const any = ch.some(c => c !== '_'), bad = st.indexOf('ganda') >= 0 ? 'ganda' : st.indexOf('ragu') >= 0 ? 'ragu' : 'ok';
+        res.q[el.no] = any ? { a: ch.join(''), st: bad, pt: mk } : { a: null, st: bad === 'ok' ? 'kosong' : bad, pt: mk };
+      }
+    });
+  }
   return res;
 }
 const dec1 = f => { const ix = f.map((v, i) => i).sort((p, q) => f[q] - f[p]), t = f[ix[0]], s2 = f.length > 1 ? f[ix[1]] : 0; if (t < WEAK) return { i: null, st: 'kosong' }; if (s2 >= MARK && s2 > 0.6 * t) return { i: null, st: 'ganda' }; return { i: ix[0], st: (t >= MARK && !(s2 > WEAK && s2 > 0.45 * t)) ? 'ok' : 'ragu' }; };
@@ -188,7 +247,7 @@ function ljkSvg(o) {
   const pad = o.no != null && +o.no >= 0 && +o.no <= 99 ? String(Math.round(+o.no)).padStart(2, '0') : null;
   ['puluhan', 'satuan'].forEach((t, c) => { s += tx(T.idX - 3.6, T.idY[c] + 0.7, t, 2, ' text-anchor="end"'); for (let d = 0; d < 10; d++) s += cir(idXY(c, d)[0], T.idY[c], pad !== null && +pad[c] === d); });
   s += tx(cx0, 50.4, 'Hitamkan bulatan sampai penuh (pensil 2B / bolpoin hitam). Jangan menutup 4 kotak hitam di sudut kertas.', 2.2, ' text-anchor="middle"') + `<line x1="${T.L}" y1="54" x2="${T.Rt}" y2="54" stroke="#000" stroke-width=".3"/>`;
-  const ttl = { PG: 'PILIHAN GANDA', Isian: 'ISIAN SINGKAT', Uraian: 'URAIAN' };
+  const ttl = { PG: 'PILIHAN GANDA', PGK: 'PILIHAN GANDA KOMPLEKS', BS: 'BENAR / SALAH', Jodoh: 'MENJODOHKAN', Isian: 'ISIAN SINGKAT', Uraian: 'URAIAN' }, hint = { PGK: 'bulatan semua jawaban benar', BS: 'bulatan B (Benar) atau S (Salah) tiap pernyataan', Jodoh: 'bulatan huruf pasangan tiap nomor' };
   P.els.forEach(el => {
     if (el.t === 'pg') {
       if (el.first) s += tx(T.L, el.y + 2.2, el.rom + '. ' + ttl.PG, 3.4, ' font-weight="700"') + tx(T.Rt, el.y + 2.2, el.total + ' soal', 2.6, ' text-anchor="end"');
@@ -199,6 +258,17 @@ function ljkSvg(o) {
     } else if (el.t === 'sh') {
       s += tx(T.L, el.y + 2.2, el.rom + '. ' + ttl[el.kind] + (el.cont ? ' (lanjutan)' : ''), 3.4, ' font-weight="700"');
       if (el.kind === 'Uraian') { const a = el.items[0], z = el.items[el.items.length - 1]; s += tx(T.Rt, el.y + 2.2, 'No. ' + (a === z ? a : a + '–' + z), 2.6, ' text-anchor="end"'); }
+      else if (hint[el.kind]) s += tx(T.Rt, el.y + 2.2, hint[el.kind] + ' • ' + el.total + ' soal', 2.4, ' text-anchor="end"');
+      if (el.kind === 'PGK') for (let c = 0; c < el.cols; c++) for (let j = 0; j < el.mx; j++) s += tx(T.L + c * T.gp + 10 + j * T.pgDx, el.y + 5.75 + 2.6, LXO.charAt(j), 2.6, ' text-anchor="middle" font-weight="700"');
+    } else if (el.t === 'gk') {
+      s += tx(T.L + el.col * T.gp + 8, el.y + 1.05, 'K' + el.n, 3, ' text-anchor="end"'); for (let j = 0; j < el.m; j++) { const q = gXY(el, 0, j); s += cir(q[0], q[1], false); }
+    } else if (el.t === 'gb') {
+      s += tx(T.L + 11, el.y + 1.05, 'BS' + el.n, 3, ' text-anchor="end"');
+      for (let p = 0; p < el.ns; p++) { const a = gXY(el, p, 0), b = gXY(el, p, 1); s += tx(a[0] - 4.2, a[1] + 0.8, p + 1, 2.3, ' text-anchor="middle"') + tx(a[0], a[1] - 2.7, 'B', 2.2, ' text-anchor="middle" font-weight="700"') + tx(b[0], b[1] - 2.7, 'S', 2.2, ' text-anchor="middle" font-weight="700"') + cir(a[0], a[1], false) + cir(b[0], b[1], false); }
+    } else if (el.t === 'gj') {
+      const x0 = T.L + el.col * T.gp; s += tx(x0, el.y + 2.7, 'J' + el.n, 3, ' font-weight="700"');
+      for (let j = 0; j < el.m; j++) s += tx(gXY(el, 0, j)[0], el.y + 2.7, LXO.charAt(j), 2.4, ' text-anchor="middle" font-weight="700"');
+      for (let p = 0; p < el.np; p++) { const q = gXY(el, p, 0); s += tx(x0 + 7, q[1] + 0.9, p + 1, 2.6, ' text-anchor="end"'); for (let j = 0; j < el.m; j++) { const z = gXY(el, p, j); s += cir(z[0], z[1], false); } }
     } else if (el.t === 'i') {
       const x0 = el.col ? 112 : T.L, a = el.col ? 119 : 27, b = el.col ? 192 : 100; s += tx(x0, el.y - 0.9, el.n + '.', 3.4) + `<line x1="${a}" y1="${el.y}" x2="${b}" y2="${el.y}" stroke="#000" stroke-width=".25"/>`;
     } else if (el.t === 'u') s += `<rect x="${T.L}" y="${el.y}" width="${T.Rt - T.L}" height="${el.hb}" rx="2" fill="none" stroke="#000" stroke-width=".3"/>` + tx(T.L + 2, el.y + 4.1, 'No. ' + el.n, 3.2, ' font-weight="700"');
@@ -209,7 +279,7 @@ function ljkSvg(o) {
 function paintRead(cx, spec, r) {
   const L = ljkLayout(spec), P = TPL.PX, R = TPL.R * P; cx.lineWidth = 3; cx.font = 'bold 22px sans-serif';
   const dot = (x, y, col) => { cx.fillStyle = col; cx.beginPath(); cx.arc(x * P, y * P, R, 0, 7); cx.fill(); };
-  L.pages[r.page - 1].els.forEach(el => { if (el.t !== 'pg') return;
+  L.pages[r.page - 1].els.forEach(el => { if (el.t === 'gk' || el.t === 'gb' || el.t === 'gj') { const q = r.q[el.no]; if (q) (q.pt || []).forEach(p => dot(p[0], p[1], q.st === 'ok' ? 'rgba(52,179,138,.55)' : q.st === 'ganda' ? 'rgba(186,26,26,.45)' : 'rgba(245,185,78,.7)')); return; } if (el.t !== 'pg') return;
     for (let k = 0; k < el.cnt; k++) { const q = r.q[el.base + k + 1]; if (!q) continue;
       OPT.forEach((l, j) => { const p = pgXY(el, k, j); if (q.a === l) dot(p[0], p[1], q.st === 'ok' ? 'rgba(52,179,138,.55)' : 'rgba(245,185,78,.7)');
         if (q.st === 'ganda' && q.f[j] >= MARK) { cx.strokeStyle = '#ba1a1a'; cx.beginPath(); cx.arc(p[0] * P, p[1] * P, R + 2, 0, 7); cx.stroke(); } });

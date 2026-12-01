@@ -72,29 +72,30 @@ function show(r) {
   if (r.noUrut !== null && r.noUrut >= 1 && r.noUrut <= ss.length) { cur = ss[r.noUrut - 1].id; who = 'No. Urut ' + r.noUrut + ' → ' + ss[r.noUrut - 1].nama; } else who = 'No. Urut tidak terbaca — memakai siswa terpilih: ' + (ss.find(s => s.id === cur) || {}).nama;
   const cv = document.createElement('canvas'); cv.width = r.wg.w; cv.height = r.wg.h; const cx = cv.getContext('2d'), im = cx.createImageData(r.wg.w, r.wg.h);
   for (let i = 0, j = 0; i < r.wg.d.length; i++, j += 4) { im.data[j] = im.data[j + 1] = im.data[j + 2] = r.wg.d[i]; im.data[j + 3] = 255; } cx.putImageData(im, 0, 0);
-  const jpg = cv.toDataURL('image/jpeg', 0.55), ans = {}, skor = {}, flag = {}, hasPG = Object.keys(r.q).length > 0; if (!hasPG) { st('Halaman ' + r.page + ' dari ' + r.pages + ' tidak berisi soal PG, jadi tidak perlu dipindai. Pindai halaman 1.', 'w'); cool = Date.now() + 2500; okN = 0; return; }
-  Object.keys(r.q).forEach(n => { const q = r.q[n]; if (q.a) ans[n] = q.a; if (q.st !== 'ok') flag[n] = q.st; });
+  const jpg = cv.toDataURL('image/jpeg', 0.55), ans = {}, jwb = {}, skor = {}, flag = {}, hasAny = Object.keys(r.q).length > 0, hasPG = Object.keys(r.q).some(n => +n <= 100); if (!hasAny) { st('Halaman ' + r.page + ' dari ' + r.pages + ' tidak berisi soal berbulatan, jadi tidak perlu dipindai. Pindai halaman 1.', 'w'); cool = Date.now() + 2500; okN = 0; return; }
+  Object.keys(r.q).forEach(n => { const q = r.q[n]; if (+n > 300) jwb[n] = q.a || null; else if (q.a) ans[n] = q.a; if (q.st !== 'ok') flag[n] = q.st; });   // n>300: PGK/BS/Jodoh = teks jawaban
   Object.keys(r.s).forEach(n => { const q = r.s[n]; if (q.v !== null) skor[n] = q.v; if (q.st !== 'ok') flag[n] = q.st; });
   paintRead(cx, D.spec, r);
-  pend = { ans: ans, skor: skor, flag: flag, hasPG: hasPG, total: Object.keys(r.q).length + Object.keys(r.s).length, page: r.page, pages: r.pages, jpg: jpg, ov: cv.toDataURL('image/jpeg', 0.6), who: who, lc: r.lowContrast }; navigator.vibrate && navigator.vibrate(60); paint();
-  const bad = Object.keys(flag).filter(k => flag[k] !== 'kosong').length; if ($('auto').checked && !bad && (Object.keys(ans).length || Object.keys(skor).length)) save();
+  pend = { ans: ans, jwb: jwb, skor: skor, flag: flag, hasPG: hasPG, total: Object.keys(r.q).length + Object.keys(r.s).length, page: r.page, pages: r.pages, jpg: jpg, ov: cv.toDataURL('image/jpeg', 0.6), who: who, lc: r.lowContrast }; navigator.vibrate && navigator.vibrate(60); paint();
+  const bad = Object.keys(flag).filter(k => flag[k] !== 'kosong').length; if ($('auto').checked && !bad && (Object.keys(ans).length || Object.keys(skor).length || Object.keys(jwb).some(k => jwb[k]))) save();
 }
 const itMax = no => { const it = D.items.find(x => x.no === no); return it ? it.max : 99; };
 function paint() {
   const p = pend, ks = Object.keys(p.flag), bad = ks.filter(k => p.flag[k] !== 'kosong'), rs = $('res'); rs.hidden = false;
   rs.innerHTML = '<h3>' + p.who + (p.pages > 1 ? ' • halaman ' + p.page + '/' + p.pages : '') + '</h3><div class="tgs"><span class="tg ok">' + (p.total - ks.length) + ' terbaca</span><span class="tg wr">' + bad.length + ' perlu dicek</span><span class="tg">' + (ks.length - bad.length) + ' kosong</span></div>' + (p.pages > 1 ? '<p style="color:#D9B8B0;font-size:13px">LJK berhalaman banyak: pindai tiap halaman, hasil digabung untuk siswa yang sama.</p>' : '') + (p.lc ? '<p style="color:#F5B94E">Foto kurang kontras — periksa teliti atau foto ulang.</p>' : '')
-    + ks.map(k => { const n = +k; return n <= 100
+    + ks.map(k => { const n = +k; return n > 300 ? '<div class="fx"><b>' + noLabel(n) + '</b><input class="gv" data-k="' + k + '" maxlength="8" style="text-transform:uppercase;width:120px" value="' + (p.jwb[k] || '') + '" placeholder="mis. AC / BSB" aria-label="Jawaban ' + noLabel(n) + '"><small>' + p.flag[k] + '</small></div>' : n <= 100
       ? '<div class="fx"><b>' + noLabel(n) + '</b>' + ['A', 'B', 'C', 'D', 'E'].map(l => '<button data-k="' + k + '" data-l="' + l + '" class="' + (p.ans[k] === l ? 'on' : '') + '">' + l + '</button>').join('') + '<small>' + p.flag[k] + '</small></div>'
       : '<div class="fx"><b>' + noLabel(n) + '</b><input class="sv" data-k="' + k + '" type="number" inputmode="decimal" min="0" max="' + itMax(n) + '" step="0.5" value="' + (p.skor[k] === undefined ? '' : p.skor[k]) + '" aria-label="Skor ' + noLabel(n) + '"> / ' + itMax(n) + '<small>' + p.flag[k] + '</small></div>'; }).join('')
     + '<img id="thumb" alt="Hasil bacaan" src="' + p.ov + '"><div class="row"><button id="bSave">Simpan &amp; Lanjut</button><button class="g" id="bRe">Ulangi</button></div>';
   rs.querySelectorAll('.fx button').forEach(b => b.onclick = () => { const k = b.dataset.k, l = b.dataset.l; if (p.ans[k] === l) delete p.ans[k]; else p.ans[k] = l; p.flag[k] = 'diperbaiki'; paint(); });
+  rs.querySelectorAll('.fx input.gv').forEach(i => i.onchange = () => { const k = i.dataset.k, v = i.value.toUpperCase().replace(/[^A-J_]/g, ''); i.value = v; p.jwb[k] = v || null; p.flag[k] = 'diperbaiki'; });
   rs.querySelectorAll('.fx input.sv').forEach(i => i.onchange = () => { const k = i.dataset.k; if (i.value === '') delete p.skor[k]; else { let x = Math.round(+i.value * 100) / 100; if (isNaN(x) || x < 0) x = 0; if (x > itMax(+k)) x = itMax(+k); p.skor[k] = x; i.value = x; } p.flag[k] = 'diperbaiki'; });
   $('bSave').onclick = save; $('bRe').onclick = () => { pend = null; rs.hidden = true; cool = Date.now() + 1500; okN = 0; };
 }
 async function save() {
   if (!pend) return; const p = pend, sid = cur, s = D.siswa.find(a => a.id === sid); $('bSave') && ($('bSave').disabled = true); st('Menyimpan ' + s.nama + '…', 'o');
   try {
-    const body = { ujian: UJ, sid: sid, sumber: 'Scan' }; if (p.hasPG) body.ans = p.ans; if (Object.keys(p.skor).length) body.skor = p.skor;
+    const body = { ujian: UJ, sid: sid, sumber: 'Scan' }; if (p.hasPG) body.ans = p.ans; if (Object.keys(p.jwb).length) body.jwb = p.jwb; if (Object.keys(p.skor).length) body.skor = p.skor;
     const x = await api('saveJawaban', body); if (!x.success) throw new Error(x.message);
     s.done = true; navigator.vibrate && navigator.vibrate(80); api('uploadFoto', { ujian: UJ, sid: sid, b64: p.jpg.split(',')[1] });
     pend = null; $('res').hidden = true; cool = Date.now() + 2500; okN = 0; const n = D.siswa.find(a => !a.done); cur = n ? n.id : sid; draw();

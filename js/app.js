@@ -32,7 +32,7 @@ const U = id => S.ujian.find(x => x.ID === id);
 const KA = id => S.kunci.filter(k => k.IDUjian === id).sort((a, b) => a.No - b.No);
 const KS = id => KA(id).filter(k => k.Tipe === 'PG');
 const SIS = id => { const u = U(id); return S.siswa.filter(s => u && s.Kelas === u.Kelas && s.Status === 'Aktif'); };
-const specOf = id => { const o = { pg: 0, isi: [], ura: [] }; KA(id).forEach(k => { if (k.Tipe === 'PG') o.pg++; else if (k.Tipe === 'Isian') o.isi.push(+k.Bobot); else if (k.Tipe === 'Uraian') o.ura.push(+k.Bobot); }); return o; };
+const specOf = id => { const o = { pg: 0, isi: [], ura: [], pgk: [], bs: [], jd: [] }; KA(id).slice().sort((x, y) => x.No - y.No).forEach(k => { const n = String(k.Kunci).length; if (k.Tipe === 'PG') o.pg++; else if (k.Tipe === 'Isian') o.isi.push(+k.Bobot); else if (k.Tipe === 'Uraian') o.ura.push(+k.Bobot); else if (k.Tipe === 'PGK') o.pgk.push(+k.Rubrik || 5); else if (k.Tipe === 'BS') o.bs.push(n); else if (k.Tipe === 'Jodoh') o.jd.push([n, +k.Rubrik || n]); }); return o; };
 const r2 = x => Math.round(x * 100) / 100;
 // Jenis soal: PG, PGK (PG kompleks), BS (benar/salah), Jodoh (menjodohkan) dinilai otomatis dari jawaban; Isian & Uraian diberi skor oleh guru.
 const LX = 'ABCDEFGHIJ', OTO = { PG: 1, PGK: 1, BS: 1, Jodoh: 1 };
@@ -367,7 +367,7 @@ function proses(c) {
   }, 30);
 }
 function applyScan(r, sp) {
-  if (!Object.keys(r.q).length) { toast('Halaman ' + r.page + ' tidak berisi soal PG, jadi tidak ada yang dibaca. Pindai halaman 1.', 1); camSt('Halaman tanpa soal PG', 'w'); return; }
+  if (!Object.keys(r.q).length) { toast('Halaman ' + r.page + ' tidak berisi soal berbulatan, jadi tidak ada yang dibaca. Pindai halaman 1.', 1); camSt('Halaman tanpa soal berbulatan', 'w'); return; }
   const id = S.cur, ss = SIS(id), J = S.jaw[id] || {}; let who = '';
   if (r.noUrut !== null && r.noUrut >= 1 && r.noUrut <= ss.length) { S.sid = ss[r.noUrut - 1].ID; who = `No. Urut ${r.noUrut} → <b>${esc(ss[r.noUrut - 1].Nama)}</b>`; }
   else if (r.noUrut !== null) who = `<span class="wc">No. Urut ${r.noUrut} tidak ada di kelas ini — memakai siswa yang dipilih.</span>`;
@@ -398,7 +398,7 @@ function closeModal() { $('mdl').hidden = true; $('mB').innerHTML = ''; }
 function ljkDlg() {
   const id = S.cur, u = U(id); if (!u) return toast('Pilih ujian dulu.', 1); const sp = specOf(id), ns = SIS(id).length; let np;
   try { np = ljkPages(sp); } catch (e) { return toast(e.message, 1); }
-  openModal('Cetak LJK', `<p class="mu">LJK memuat Nama, Kelas, <b>No. Urut</b> (2 digit), ${sp.pg} soal pilihan ganda (dibaca otomatis), ${sp.isi.length} isian singkat, dan ${sp.ura.length} uraian. <b>Skor isian &amp; uraian diinput guru</b> di menu Input &amp; Scan. Ukuran: <b>${np} halaman per siswa</b>${np > 1 ? ' (butir terlalu banyak untuk 1 halaman; halaman lanjutan dibuat otomatis)' : ' — semua jenis soal muat 1 lembar'}.</p>
+  openModal('Cetak LJK', `<p class="mu">LJK memuat Nama, Kelas, <b>No. Urut</b> (2 digit), ${sp.pg} soal pilihan ganda${sp.pgk.length?`, ${sp.pgk.length} PG kompleks`:''}${sp.bs.length?`, ${sp.bs.length} benar/salah`:''}${sp.jd.length?`, ${sp.jd.length} menjodohkan`:''} (semuanya dibaca otomatis), ${sp.isi.length} isian singkat, dan ${sp.ura.length} uraian. <b>Skor isian &amp; uraian diinput guru</b> di menu Input &amp; Scan. Ukuran: <b>${np} halaman per siswa</b>${np > 1 ? ' (butir terlalu banyak untuk 1 halaman; halaman lanjutan dibuat otomatis)' : ' — semua jenis soal muat 1 lembar'}.</p>
   <label for="pj_m">Jenis cetak</label><select id="pj_m" style="width:100%"><option value="siswa">Per siswa — nama &amp; No. Urut tercetak (${ns} siswa × ${np} hlm = ${ns * np} lembar) — disarankan</option><option value="blank">Kosong — siswa menghitamkan No. Urut sendiri (${np} lembar)</option></select>
   <p class="mu" style="margin-top:8px">Kertas <b>F4/Folio (215×330 mm)</b>, skala 100%, hitam-putih, tanpa header/footer. Bila printer tidak punya F4, cetak di A4 dengan pilihan <i>Fit to page</i> — tetap terbaca karena pemindai memakai 4 kotak sudut. Boleh difotokopi. LJK versi lama tidak bisa dibaca — cetak ulang.</p><div class="row" style="margin-top:12px"><button class="btn pri" onclick="printLjk()"><span class="ms">print</span>Cetak / Simpan PDF</button><button class="btn gh" onclick="closeModal()">Batal</button></div>`);
 }
