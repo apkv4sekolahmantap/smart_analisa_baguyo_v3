@@ -9,7 +9,7 @@ const TPL = { W: 215, H: 330, PX: 4, R: 1.75,
   idX: 135, idDx: 6, idY: [33.5, 39.5],
   pgPitch: 29, pgOx: 7.5, pgDx: 4.6, pgDy: 6.4, pgRows: 5, pgBand: 30, pgBub: [165, 172, 179], pgBubY: 14.5 };
 const OPT = ['A', 'B', 'C', 'D', 'E'], MARK = 0.30, WEAK = 0.15, ROMAN = ['I', 'II', 'III'];
-const noLabel = n => n > 200 ? 'U' + (n - 200) : n > 100 ? 'I' + (n - 100) : String(n);
+const noLabel = n => n > 500 ? 'J' + (n - 500) : n > 400 ? 'BS' + (n - 400) : n > 300 ? 'K' + (n - 300) : n > 200 ? 'U' + (n - 200) : n > 100 ? 'I' + (n - 100) : String(n);
 const idXY = (r, d) => [TPL.idX + d * TPL.idDx, TPL.idY[r]];
 
 /* ═════════ TATA LETAK ═════════ */

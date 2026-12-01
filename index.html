@@ -42,8 +42,8 @@
   <div class="lg-box card">
     <b class="brand">Smart Analisa Baguyo</b><h2>Masuk</h2>
     <form onsubmit="return doLogin(event)">
-      <label for="un">Username</label><input id="un" autocomplete="username" autocapitalize="none" required placeholder="Username"><label for="pin">Password</label>
-      <input id="pin" type="password" autocomplete="current-password" required placeholder="Password">
+      <label for="un">Username</label><input id="un" autocomplete="username" autocapitalize="none" required placeholder="Username"><div id="pwWrap" hidden><label for="pin">Password</label>
+      <input id="pin" type="password" autocomplete="current-password" placeholder="Password"></div><p class="mu" style="margin:-8px 0 16px;font-size:12px">Masuk cukup dengan username.</p>
       <button class="btn pri lg" id="bLogin" type="submit">Masuk</button>
     </form>
     <button class="btn gh" onclick="show('reg')">Belum punya akun? Daftar</button><button class="btn gh" onclick="show('landing')">← Kembali</button>
@@ -59,7 +59,6 @@
       <label for="rg_e">Email (opsional)</label><input id="rg_e" type="email" maxlength="80">
       <label for="rg_s">Sekolah</label><input id="rg_s" maxlength="80">
       <label for="rg_p">Peran</label><select id="rg_p"><option>Guru</option><option>Operator</option></select>
-      <label for="rg_w">Password (min. 8 karakter)</label><input id="rg_w" type="password" minlength="8" required autocomplete="new-password">
       <button class="btn pri lg" id="bReg" type="submit">Kirim Pendaftaran</button>
     </form><button class="btn gh" onclick="show('login')">← Sudah punya akun? Masuk</button></div>
 </div>
